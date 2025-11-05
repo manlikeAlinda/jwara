@@ -1,0 +1,138 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String  @id @default(cuid())
+  email        String  @unique
+  passwordHash String
+  name         String?
+  isActive     Boolean @default(true)
+  // For optional multi-tenancy later:
+  tenantId     String? // nullable now; index as needed
+
+  // Auth
+  emailVerified    DateTime?
+  failedLoginCount Int       @default(0)
+  lastLoginAt      DateTime?
+  lastLoginIp      String?
+
+  // Relations
+  roles       UserRole[]
+  permissions UserPermission[]
+  sessions    Session[]
+  auditLogs   AuditLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Role {
+  id          String  @id @default(cuid())
+  name        String  @unique // "Administrator", "Client"
+  description String?
+  // optional tenant scoping:
+  tenantId    String?
+
+  rolePermissions RolePermission[]
+  userRoles       UserRole[]
+}
+
+model Permission {
+  id          String  @id @default(cuid())
+  key         String  @unique // e.g., "orders.read", "orders.write"
+  description String?
+  // optional tenant scoping:
+  tenantId    String?
+
+  rolePermissions RolePermission[]
+  userPermissions UserPermission[]
+}
+
+model RolePermission {
+  id           String     @id @default(cuid())
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+}
+
+model UserRole {
+  id     String @id @default(cuid())
+  userId String
+  roleId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role   Role   @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+}
+
+model UserPermission {
+  id           String     @id @default(cuid())
+  userId       String
+  permissionId String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, permissionId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expires      DateTime
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// Simple audit trail for admin actions
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action    String // e.g., "ROLE_ASSIGN", "PERMISSION_GRANT"
+  target    String? // e.g., 'User:xyz', 'Role:abc'
+  meta      Json?
+  createdAt DateTime @default(now())
+}
+
+// prisma/schema.prisma
+model WorkshopExpense {
+  id           String   @id @db.Char(21)
+  name         String   @db.VarChar(200)
+  category     Category
+  amount_ugx   BigInt   @db.UnsignedBigInt
+  qty          Int      @db.UnsignedInt
+  expense_date DateTime @db.Date
+  notes        String?  @db.VarChar(500)
+  user_id      String?  @db.VarChar(191)
+  created_at   DateTime @default(now()) @db.DateTime(0)
+  updated_at   DateTime @default(now()) @updatedAt @db.DateTime(0)
+
+  @@map("workshop_expenses")
+}
+
+enum Category {
+  Operations
+  Shipping
+  Packaging
+  Marketing
+  Salaries
+  Utilities
+  Other
+}

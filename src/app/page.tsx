@@ -1,103 +1,188 @@
+// ===== src/app/page.tsx =====
+"use client";
+
 import Image from "next/image";
+import Link from "next/link";
+import { useCallback, useMemo, useState } from "react";
+import { PRODUCTS, type Product } from "@/lib/products";
+import Hero from "@/components/Hero";
 
-export default function Home() {
+/* ---- Local hero images from /public ---- */
+
+/* =========================================
+   Products
+========================================= */
+const ALL_CATS = ["all", "dresses", "blazers", "kente", "accessories"] as const;
+type Cat = (typeof ALL_CATS)[number];
+
+function Products() {
+  const [cat, setCat] = useState<Cat>("all");
+  const [loading, setLoading] = useState(false);
+
+  // Placeholder for loadMore functionality
+  const loadMore = useCallback(() => {
+    setLoading(true);
+    // Simulate loading delay
+    setTimeout(() => {
+      setLoading(false);
+      // Add logic to actually load more products if needed
+    }, 1000);
+  }, []);
+
+  const items = useMemo(
+    () =>
+      PRODUCTS.filter((p: Product) =>
+        cat === "all" ? true : p.cats.includes(cat)
+      ),
+    [cat]
+  );
+  const tally = useMemo(() => {
+    const t: Record<string, number> = { all: PRODUCTS.length };
+    for (const p of PRODUCTS) for (const c of p.cats) t[c] = (t[c] || 0) + 1;
+    return t;
+  }, []);
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+    <section
+      id="shop"
+      className="container-6xl py-12 cards--tall"
+      aria-labelledby="shop-title"
+    >
+      <header className="section-head mb-8">
+        <h2 id="shop-title">Featured Products</h2>
+        <p className="sub">
+          Statement pieces, crafted for confidence.
+          <span className="ml-2 text-gray-500">· {items.length} items</span>
+        </p>
+      </header>
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
+      {/* Category pills */}
+      <div
+        role="radiogroup"
+        aria-label="Filter by category"
+        className="cat-bar"
+      >
+        {ALL_CATS.map((c) => {
+          const selected = c === cat;
+          return (
+            <button
+              key={c}
+              role="radio"
+              aria-checked={selected}
+              onClick={() => setCat(c)}
+              className={`cat-pill ${selected ? "is-active" : ""}`}
+            >
+              <span className="cat-pill__label">
+                {c === "kente"
+                  ? "Kente & Ankara"
+                  : c[0].toUpperCase() + c.slice(1)}
+              </span>
+              <span className="cat-pill__count" aria-hidden="true">
+                {tally[c] ?? 0}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <ul
+        className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
+        aria-live="polite"
+        aria-busy={loading}
+      >
+        {items.map((p, i) => (
+          <li key={p.id}>
+            <article className="product-card card-overlay relative">
+              <div className="media">
+                <Image
+                  src={p.img}
+                  alt={p.title}
+                  fill
+                  priority={i === 0}
+                  className="object-cover transition-transform duration-300 hover:scale-[1.02] transform-gpu will-change-transform"
+                  sizes="(min-width:1024px) 33vw, (min-width:640px) 50vw, 100vw"
+                  style={{ objectPosition: "50% 18%" }} // 👈 nudges focus toward the top
+                />
+              </div>
+
+              {/* badges */}
+              <div className="absolute right-3 top-3 z-10 flex gap-2">
+                <button
+                  className="icon-btn focus-visible:ring-2 focus-visible:ring-white/70 min-w-11 min-h-11"
+                  aria-label="Add to wishlist"
+                  aria-pressed={false}
+                >
+                  <svg width="18" height="18" aria-hidden="true">
+                    <use href="#icon-heart" />
+                  </svg>
+                </button>
+              </div>
+
+              {/* content */}
+              <div className="overlay-panel">
+                <div className="overlay-price">
+                  <data value={p.price}>{p.price}</data>
+                </div>
+                <p className="overlay-title"> {p.title} </p>
+                {p.stats && (
+                  <dl
+                    className="overlay-stats"
+                    aria-label="Key product attributes"
+                  >
+                    <div>
+                      <dt className="sr-only">{p.stats.k1}</dt>
+                      <dd>
+                        <strong>{p.stats.v1}</strong>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="sr-only">{p.stats.k2}</dt>
+                      <dd>
+                        <strong>{p.stats.v2}</strong>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="sr-only">{p.stats.k3}</dt>
+                      <dd>
+                        <strong>{p.stats.v3}</strong>
+                      </dd>
+                    </div>
+                  </dl>
+                )}
+                {p.byline && <p className="overlay-byline">{p.byline}</p>}
+              </div>
+
+              {/* stretched link */}
+              <Link
+                href={`/shop/${p.id}`}
+                className="absolute inset-0 rounded-xl-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold-300)]"
+                aria-label={`${p.title} — view product`}
+              />
+            </article>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-10 text-center">
+        <button
+          type="button"
+          className="btn btn--ghost"
+          aria-label="Load more products"
+          onClick={loadMore}
+          disabled={loading}
         >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+          {loading ? "Loading…" : "Load More Products"}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export default function Page() {
+  return (
+    <>
+      <Hero />
+      <Products />
+    </>
   );
 }
