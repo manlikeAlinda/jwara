@@ -6,7 +6,7 @@ import type { AppUser } from "@/types/next-auth";
 
 function rolesOf(session: Session | null): string[] {
   const u = session?.user as AppUser | undefined;
-  return Array.isArray(u?.roles) ? u!.roles.map(r => r.toLowerCase()) : [];
+  return Array.isArray(u?.roles) ? u!.roles.map((r: string) => r.toLowerCase()) : [];
 }
 
 export default async function PostLogin() {

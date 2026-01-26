@@ -2,328 +2,284 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { Fragment } from "react";
+
+/* ─────────────────── Design Assets ─────────────────── */
+
+// Subtle noise texture for background depth
+const FabricTexture = () => (
+  <div className="pointer-events-none absolute inset-0 -z-10 opacity-[0.04] mix-blend-multiply">
+    <svg className="h-full w-full">
+      <filter id="noise">
+        <feTurbulence
+          type="fractalNoise"
+          baseFrequency="0.8"
+          numOctaves="4"
+          stitchTiles="stitch"
+        />
+      </filter>
+      <rect width="100%" height="100%" filter="url(#noise)" />
+    </svg>
+  </div>
+);
+
+// Geometric Divider (Ndebele / Mud Cloth inspired)
+const GeoDivider = () => (
+  <div className="flex w-full items-center gap-4 py-8 opacity-20">
+    <div className="h-px flex-1 bg-stone-900" />
+    <div className="flex gap-1">
+      <div className="h-1.5 w-1.5 rotate-45 bg-stone-900" />
+      <div className="h-1.5 w-1.5 rotate-45 bg-stone-900" />
+      <div className="h-1.5 w-1.5 rotate-45 bg-stone-900" />
+    </div>
+    <div className="h-px flex-1 bg-stone-900" />
+  </div>
+);
+
+// Custom "Adinkra-style" Icons
+const Icons = {
+  Craft: () => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-6 w-6">
+      <path d="M12 2L2 7L12 12L22 7L12 2Z" />
+      <path d="M2 17L12 22L22 17" />
+      <path d="M2 12L12 17L22 12" />
+    </svg>
+  ),
+  Materials: () => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-6 w-6">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 3V21" />
+      <path d="M12 12L20 4" />
+      <path d="M12 12L4 20" />
+    </svg>
+  ),
+  Longevity: () => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-6 w-6">
+      <rect x="3" y="3" width="18" height="18" />
+      <rect x="7" y="7" width="10" height="10" />
+      <path d="M12 7V17" />
+      <path d="M7 12H17" />
+    </svg>
+  ),
+  Trace: () => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-6 w-6">
+      <path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z" />
+      <path d="M2 12H22" />
+      <path d="M12 2V22" />
+      <path d="M4.92993 4.92993L19.07 19.07" />
+      <path d="M19.07 4.92993L4.92993 19.07" />
+    </svg>
+  ),
+  Logistics: () => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-6 w-6">
+      <path d="M21 16V8H3V16" />
+      <path d="M3 12H21" />
+      <path d="M7 8V16" />
+      <path d="M17 8V16" />
+    </svg>
+  ),
+  Community: () => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="h-6 w-6">
+      <circle cx="9" cy="7" r="4" />
+      <circle cx="15" cy="7" r="4" />
+      <path d="M1 20V18C1 15.7909 2.79086 14 5 14H13" />
+      <path d="M11 14H19C21.2091 14 23 15.7909 23 18V20" />
+    </svg>
+  ),
+};
+
+/* ─────────────────── Components ─────────────────── */
+
+function Signature({ name, title }: { name: string; title: string }) {
+  return (
+    <div className="mt-8 flex items-center gap-4 border-t border-stone-200 pt-6">
+      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-amber-700/20 bg-white text-amber-700 font-serif font-bold italic">
+        NJ
+      </div>
+      <div>
+        <div className="font-serif text-lg text-stone-900">{name}</div>
+        <div className="text-xs uppercase tracking-widest text-stone-500">{title}</div>
+      </div>
+    </div>
+  );
+}
+
+function CodeItem({
+  icon: Icon,
+  title,
+  copy,
+  idx,
+}: {
+  icon: React.ElementType;
+  title: string;
+  copy: string;
+  idx: number;
+}) {
+  return (
+    <div
+      className={`
+        group relative flex flex-col gap-4 p-8 transition-colors duration-500 hover:bg-stone-100/50
+        ${idx % 3 !== 2 ? "lg:border-r lg:border-stone-200" : ""} 
+        ${idx < 3 ? "border-b border-stone-200" : ""}
+        max-lg:border-b max-lg:border-stone-200 max-lg:last:border-0
+      `}
+    >
+      {/* Floating Number for Indexing (Museum style) */}
+      <span className="absolute right-4 top-4 font-mono text-[10px] text-stone-300 group-hover:text-amber-700">
+        0{idx + 1}
+      </span>
+
+      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-stone-100 text-stone-600 transition-all duration-300 group-hover:bg-amber-700 group-hover:text-white">
+        <Icon />
+      </div>
+
+      <div>
+        <h3 className="mb-2 font-serif text-lg font-medium text-stone-900">
+          {title}
+        </h3>
+        <p className="text-sm leading-relaxed text-stone-600">
+          {copy}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 export default function AboutPage() {
-
-  function Signature({
-    name,
-    title,
-    className = "",
-  }: {
-    name: string;
-    title: string;
-    className?: string;
-  }) {
-    return (
-      <div className={["flex items-center gap-3", className].join(" ")}>
-        <span className="inline-grid place-items-center h-10 w-10 rounded-full border border-[var(--border)] bg-white text-[var(--brand-primary)] font-serif font-bold">
-          NJ
-        </span>
-        <div>
-          <div className="font-semibold">{name}</div>
-          <div className="text-sm text-muted">{title}</div>
-        </div>
-      </div>
-    );
-  }
-
-  function ValueCard({
-    icon,
-    title,
-    copy,
-    badge,
-  }: {
-    icon:
-      | "craft"
-      | "materials"
-      | "longevity"
-      | "trace"
-      | "logistics"
-      | "community";
-    title: string;
-    copy: string;
-    badge?: string;
-  }) {
-    return (
-      <li
-        className="
-        rounded-xl-soft border border-[var(--border)] bg-white/75 shadow-soft
-        p-5 md:p-6 relative fade-up-in
-      "
-      >
-        {/* conic “foil” whisper around the edge */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-[inherit]"
-          style={{
-            padding: 1,
-            background:
-              "conic-gradient(from 140deg, var(--brand-highlight), transparent 28%, transparent 72%, var(--brand-secondary))",
-            WebkitMask:
-              "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
-            WebkitMaskComposite: "xor",
-            maskComposite: "exclude",
-          }}
-        />
-
-        <div className="flex items-start gap-3">
-          <IconMedallion name={icon} />
-          <div className="min-w-0">
-            <div className="inline-flex items-center gap-2">
-              <h3 className="font-serif text-[clamp(1.05rem,1rem+0.3vw,1.25rem)] font-semibold leading-tight">
-                {title}
-              </h3>
-              {badge && (
-                <span className="chip text-[11px] py-1 px-2 bg-white/90">
-                  {badge}
-                </span>
-              )}
-            </div>
-            <p className="mt-2 text-[var(--text)]/80 text-[0.95rem] leading-relaxed">
-              {copy}
-            </p>
-          </div>
-        </div>
-      </li>
-    );
-  }
-
-  function IconMedallion({ name }: { name: string }) {
-    return (
-      <span
-        className="grid place-items-center shrink-0 h-10 w-10 rounded-full"
-        style={{
-          background:
-            "linear-gradient(120deg, var(--brand-highlight), color-mix(in srgb, var(--brand-primary) 18%, white))",
-          boxShadow:
-            "0 6px 18px rgba(16,24,40,.10), inset 0 1px 0 rgba(255,255,255,.65)",
-        }}
-        aria-hidden
-      >
-        <Icon name={name} />
-      </span>
-    );
-  }
-
-  function Icon({ name }: { name: string }) {
-    const common = {
-      width: 18,
-      height: 18,
-      stroke: "#fff",
-      strokeWidth: 1.8,
-      fill: "none",
-    } as const;
-
-    switch (name) {
-      case "craft":
-        return (
-          <svg {...common} viewBox="0 0 24 24">
-            <path d="M5 15l7-7 2 2-7 7H5v-2z" />
-            <path d="M12 8l4-4 4 4-4 4" />
-          </svg>
-        );
-      case "materials":
-        return (
-          <svg {...common} viewBox="0 0 24 24">
-            <path d="M12 3l7 4v10l-7 4-7-4V7z" />
-            <path d="M12 7v10" />
-          </svg>
-        );
-      case "longevity":
-        return (
-          <svg {...common} viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="8" />
-            <path d="M12 6v6l4 2" />
-          </svg>
-        );
-      case "trace":
-        return (
-          <svg {...common} viewBox="0 0 24 24">
-            <path d="M4 7h16" />
-            <path d="M6 11h12" />
-            <path d="M8 15h8" />
-            <rect x="3" y="5" width="18" height="14" rx="3" />
-          </svg>
-        );
-      case "logistics":
-        return (
-          <svg {...common} viewBox="0 0 24 24">
-            <path d="M3 7h11v10H3z" />
-            <path d="M14 10h5l2 3v4h-7" />
-            <circle cx="7.5" cy="17" r="1.5" fill="#fff" />
-            <circle cx="17.5" cy="17" r="1.5" fill="#fff" />
-          </svg>
-        );
-      case "community":
-        return (
-          <svg {...common} viewBox="0 0 24 24">
-            <path d="M8 11a4 4 0 118 0" />
-            <path d="M4 20a8 8 0 0116 0" />
-          </svg>
-        );
-      default:
-        return null;
-    }
-  }
-
   return (
-    <main id="content" className="bg-[var(--brand-bg)] text-[var(--text)]">
-      {/* ===== Team / founder ===== */}
-      {/* ===== Founder ===== */}
-      <section className="container-6xl py-12 md:py-16">
-        <div className="grid md:grid-cols-[1fr_1.25fr] gap-10 lg:gap-12 items-center">
-          {/* Image */}
-          <figure className="relative rounded-xl overflow-hidden border border-[var(--border)] bg-white shadow-soft">
-            <Image
-              src="/seven.jpg"
-              alt="N. Jwara wearing a handwoven indigo-and-gold wrapper in our Kampala studio"
-              width={1200}
-              height={900}
-              sizes="(max-width:768px) 92vw, 48vw"
-              className="object-cover w-full aspect-[4/5]"
-              priority
-            />
-            <figcaption className="absolute left-3 bottom-3 chip">
-              Our Founder
-            </figcaption>
-          </figure>
+    <main id="content" className="relative bg-stone-50 text-stone-900 overflow-hidden">
+      <FabricTexture />
 
-          {/* Copy */}
-          <div className="relative">
-            <span className="hero-eyebrow">Our House</span>
-            <h2 className="mt-2 font-serif font-extrabold tracking-tight leading-tight text-[clamp(28px,4.4vw,48px)]">
-              Foreword
-            </h2>
+      {/* ===== HERO: The Foreword ===== */}
+      <section className="container-6xl py-16 lg:py-24">
+        <div className="grid gap-12 lg:grid-cols-[1fr_1.1fr] lg:gap-20 items-center">
 
-            <p className="mt-3 text-[var(--text)]/80 max-w-[62ch]">
-              Raised between Kampala and Cape Town, Jwara learned
-              pattern-cutting in family shops and cut her teeth in luxury
-              retail. <strong>Jwara</strong> is her answer to quiet
-              luxury—rooted in African craft, engineered for modern life.
-            </p>
+          {/* Image: The "Offset Print" Effect */}
+          <div className="relative order-2 lg:order-1">
+            <div className="relative z-10 aspect-[4/5] w-full overflow-hidden rounded-sm border-[6px] border-white shadow-xl">
+              <Image
+                src="/seven.jpg"
+                alt="N. Jwara in the Kampala Studio"
+                fill
+                priority
+                sizes="(max-width:768px) 100vw, 50vw"
+                className="object-cover grayscale transition-all duration-700 hover:grayscale-0"
+              />
+            </div>
+            {/* Solid geometric block behind image */}
+            <div className="absolute -bottom-6 -left-6 z-0 h-full w-full bg-stone-200/80" />
+            {/* Accent block */}
+            <div className="absolute -right-3 -top-3 z-20 h-16 w-16 bg-amber-700 mix-blend-multiply opacity-80" />
+          </div>
 
-            <p className="mt-4 text-[var(--text)]/80 max-w-[62ch]">
-              We work in small runs with artisan partners across East Africa,
-              prioritising natural fibres, honest construction and repair over
-              replacement. Each piece is stamped with a batch card—date,
-              workshop and hands.
-            </p>
-            <Signature
-              name="N. Jwara"
-              title="Founder & Creative Director"
-              className="mt-6"
-            />
-
-            <div className="mt-6 flex flex-wrap gap-3">
-              <Link href="/shop" className="btn btn--gold">
-                Shop the collection
-              </Link>
-              <Link href="/contact" className="btn">
-                Press & partnerships
-              </Link>
+          {/* Copy: Editorial Style */}
+          <div className="order-1 lg:order-2">
+            <div className="mb-6 flex items-center gap-3">
+              <span className="h-px w-8 bg-amber-700" />
+              <span className="text-xs font-bold uppercase tracking-[0.2em] text-amber-700">
+                The Studio
+              </span>
             </div>
 
-            {/* soft watermark for depth on lg+ */}
-            <div className="wm wm--xl wm--br wm--fade hidden lg:block">
-              Jwara
+            <h1 className="font-serif text-5xl lg:text-7xl leading-[0.9] tracking-tight text-stone-900 mb-8">
+              A Return to <br />
+              <span className="italic text-stone-500">Origin</span>
+            </h1>
+
+            <div className="prose prose-stone prose-lg text-stone-600 leading-loose">
+              <p>
+                Raised between the bustling markets of Kampala and the coastal quiet of Cape Town, Jwara learned pattern-cutting in family shops before cutting her teeth in luxury retail.
+              </p>
+              <p>
+                <strong>Jwara</strong> is her answer to quiet luxury—a philosophy rooted in African craft but engineered for modern life. We reject the ephemeral. We embrace the enduring.
+              </p>
+              <p>
+                We work in small runs with artisan partners across East Africa, prioritising natural fibres, honest construction, and repair over replacement. Each piece is stamped with a batch card—date, workshop, and hands.
+              </p>
             </div>
+
+            <Signature name="N. Jwara" title="Founder & Creative Director" />
           </div>
         </div>
       </section>
 
-      {/* ===== Values / House Codes ===== */}
-      <section
-        id="values"
-        aria-labelledby="values-title"
-        className="container-6xl py-12 md:py-16"
-      >
-        <header className="mb-7 md:mb-8">
-          <p className="hero-eyebrow">House Codes</p>
-          <h2
-            id="values-title"
-            className="font-serif font-extrabold tracking-tight leading-tight text-[clamp(26px,3.8vw,42px)]"
-          >
-            What we stand for
+      {/* ===== VALUES: The House Grid ===== */}
+      <section id="values" className="container-6xl py-16 lg:py-24">
+        <div className="mb-12 text-center">
+          <GeoDivider />
+          <h2 className="font-serif text-4xl text-stone-900 mt-8">
+            House Codes
           </h2>
-          <p className="mt-2 max-w-[68ch] text-[var(--text)]/80">
-            Discipline over trend. Materials with memory. Partnerships built on
-            respect. These six principles guide every sketch, stitch and
-            shipment that leaves our studio.
+          <p className="mt-4 text-stone-500 max-w-2xl mx-auto font-sans text-sm uppercase tracking-widest">
+            The principles that guide every stitch
           </p>
-        </header>
+        </div>
 
-        <ul role="list" className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          <ValueCard
-            icon="craft"
-            title="Craft & Respect"
-            copy="We work with specialist tailors and weavers across East Africa; pricing is set with our partners, not against them."
-          />
-          <ValueCard
-            icon="materials"
-            title="Materials that Matter"
-            copy="Natural fibres first. We up-cycle off-cuts into trims and protective bags so nothing useful goes to waste."
-
-          />
-          <ValueCard
-            icon="longevity"
-            title="Design with Longevity"
-            copy="Seasonless silhouettes, reinforced stress points, spare buttons and repair support so pieces live a long, useful life."
-
-          />
-          <ValueCard
-            icon="trace"
-            title="Traceable Production"
-            copy="Small batches only. Each garment ships with a batch card—workshop, artisans and date—so provenance is never a mystery."
-
-          />
-          <ValueCard
-            icon="logistics"
-            title="Responsible Logistics"
-            copy="Right-sized boxes, paper tapes, plastic-free cushioning and consolidated routes reduce footprint without theatrics."
-
-          />
-          <ValueCard
-            icon="community"
-            title="Community"
-            copy="A portion of sales funds apprenticeships for young tailors and weavers in Kampala and beyond."
-
-          />
-        </ul>
+        {/* The Grid: A "Loom" layout with distinct borders instead of floating cards */}
+        <div className="border-t border-l border-r border-stone-200 bg-white shadow-sm rounded-sm overflow-hidden">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              { icon: Icons.Craft, title: "Craft & Respect", copy: "We work with specialist tailors and weavers across East Africa; pricing is set with our partners, not against them." },
+              { icon: Icons.Materials, title: "Material Memory", copy: "Natural fibres first. We up-cycle off-cuts into trims and protective bags so nothing useful goes to waste." },
+              { icon: Icons.Longevity, title: "Designed to Last", copy: "Seasonless silhouettes, reinforced stress points, and repair support so pieces live a long, useful life." },
+              { icon: Icons.Trace, title: "Full Traceability", copy: "Small batches only. Each garment ships with a batch card—workshop, artisans and date—so provenance is never a mystery." },
+              { icon: Icons.Logistics, title: "Low Footprint", copy: "Right-sized boxes, paper tapes, plastic-free cushioning and consolidated routes reduce footprint without theatrics." },
+              { icon: Icons.Community, title: "The Collective", copy: "A portion of sales funds apprenticeships for young tailors and weavers in Kampala and beyond." },
+            ].map((item, i) => (
+              <CodeItem key={i} {...item} idx={i} />
+            ))}
+          </div>
+        </div>
       </section>
 
-      {/* ===== CTA ===== */}
-      <section className="container-6xl py-12 md:py-16">
-        <div className="rounded-xl-soft border border-[var(--border)] bg-white/70 shadow-soft px-6 py-7 md:px-8 md:py-9 grid md:grid-cols-[1fr_auto] gap-5 items-center">
-          <div>
-            <h2 className="font-serif text-[clamp(20px,2.6vw,28px)] font-bold">
+      {/* ===== CTA: The Manifesto Block ===== */}
+      <section className="container-6xl pb-16 lg:pb-24">
+        <div className="relative overflow-hidden rounded-sm bg-stone-900 px-8 py-16 text-center text-stone-50 shadow-2xl lg:px-16 lg:py-20">
+          {/* Background Pattern in Dark Mode */}
+          <div className="absolute inset-0 opacity-10">
+            <svg width="100%" height="100%">
+              <pattern id="kente-dark" x="0" y="0" width="40" height="40" patternUnits="userSpaceOnUse">
+                <path d="M0 0L20 20M20 0L0 20" stroke="currentColor" strokeWidth="1" />
+              </pattern>
+              <rect width="100%" height="100%" fill="url(#kente-dark)" />
+            </svg>
+          </div>
+
+          <div className="relative z-10 mx-auto max-w-2xl">
+            <span className="mb-4 block text-xs font-bold uppercase tracking-[0.3em] text-amber-600">
+              The Inner Circle
+            </span>
+            <h2 className="mb-6 font-serif text-3xl lg:text-4xl">
               Join the list for early access drops
             </h2>
-            <p className="text-[var(--text)]/80">
-              Members hear first and shop limited runs.
+            <p className="mb-10 text-stone-400">
+              Members hear first and shop limited runs. No spam, just craft.
             </p>
+
+            <form
+              className="mx-auto flex max-w-md flex-col gap-4 sm:flex-row"
+              onSubmit={(e) => {
+                e.preventDefault();
+                alert("Subscribed");
+              }}
+            >
+              <input
+                type="email"
+                required
+                placeholder="Enter your email"
+                className="w-full flex-1 border-b border-stone-600 bg-transparent px-0 py-3 text-white placeholder-stone-600 focus:border-amber-600 focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="group flex items-center justify-center gap-2 whitespace-nowrap bg-white px-8 py-3 text-xs font-bold uppercase tracking-widest text-stone-900 transition-transform hover:bg-amber-50"
+              >
+                Subscribe
+                <span className="transition-transform group-hover:translate-x-1">→</span>
+              </button>
+            </form>
           </div>
-          <form
-            className="grid grid-cols-[1fr_auto] gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              alert("Subscribed (demo)");
-            }}
-          >
-            <label htmlFor="newsletter" className="sr-only">
-              Email address
-            </label>
-            <input
-              id="newsletter"
-              type="email"
-              required
-              placeholder="you@example.com"
-              className="form-input"
-            />
-            <button className="btn btn--gold">Subscribe</button>
-          </form>
         </div>
       </section>
     </main>
   );
 }
-

@@ -169,7 +169,7 @@ function Modal({
       panelRef.current?.querySelector<HTMLElement>("[data-autofocus]") ??
       null;
     target?.focus();
-  }, [open, initialFocus]);
+  }, [open]);
 
   if (!mounted || !open) return null;
 
@@ -201,10 +201,10 @@ function Modal({
 export default function IncomesPage() {
   // Seed demo data
   const [rows, setRows] = React.useState<Income[]>(() => [
-    { id: nanoid(), name: "Classic Tee",    category: "Online",   amount: 35_000, qty: 24, date: "2025-02-01" },
-    { id: nanoid(), name: "Bulk order #17", category: "Wholesale",amount: 28_000, qty: 80, date: "2025-02-02" },
-    { id: nanoid(), name: "Alteration",     category: "Services", amount: 15_000, qty: 6,  date: "2025-02-04" },
-    { id: nanoid(), name: "Walk-in POS",    category: "In-Store", amount: 40_000, qty: 12, date: "2025-02-05" },
+    { id: nanoid(), name: "Classic Tee", category: "Online", amount: 35_000, qty: 24, date: "2025-02-01" },
+    { id: nanoid(), name: "Bulk order #17", category: "Wholesale", amount: 28_000, qty: 80, date: "2025-02-02" },
+    { id: nanoid(), name: "Alteration", category: "Services", amount: 15_000, qty: 6, date: "2025-02-04" },
+    { id: nanoid(), name: "Walk-in POS", category: "In-Store", amount: 40_000, qty: 12, date: "2025-02-05" },
   ]);
 
   // Table controls
@@ -479,8 +479,8 @@ export default function IncomesPage() {
         message={
           confirmDel
             ? `Are you sure you want to delete “${confirmDel.name}” for ${UGX(
-                confirmDel.amount * confirmDel.qty
-              )}?`
+              confirmDel.amount * confirmDel.qty
+            )}?`
             : ""
         }
         confirmText="Delete"

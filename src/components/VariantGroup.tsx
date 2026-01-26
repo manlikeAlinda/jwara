@@ -10,6 +10,8 @@ type Props = {
   required?: boolean;
   variant?: "pill" | "swatch";
   className?: string;
+  value?: string | null;                 // NEW: controlled value
+  onChange?: (value: string) => void;    // NEW: notify parent
 };
 
 export default function VariantGroup({
@@ -19,39 +21,60 @@ export default function VariantGroup({
   required = false,
   variant = "pill",
   className,
+  value,
+  onChange,
 }: Props) {
-  const [value, setValue] = React.useState<string | null>(null);
+  const [internalValue, setInternalValue] = React.useState<string | null>(null);
+
+  const isControlled = value !== undefined;
+  const currentValue = isControlled ? value : internalValue;
+
+  const handleSelect = (opt: string) => {
+    if (!isControlled) {
+      setInternalValue(opt);
+    }
+    if (onChange) {
+      onChange(opt);
+    }
+  };
 
   React.useEffect(() => {
-    // expose a validation message when user tries to submit without a required selection
+    // existing behavior: form-level validation hook
     const form = document.querySelector("form[aria-label='Purchase controls']");
     if (!form) return;
+
     const handler = (e: Event) => {
       const errEl = document.getElementById("variant-error");
       if (!errEl) return;
-      if (required && value == null) {
+
+      const labelText = label || "option";
+      if (required && currentValue == null) {
         e.preventDefault();
-        errEl.textContent = `Please choose a ${label.toLowerCase()}.`;
+        errEl.textContent = `Please choose a ${labelText.toLowerCase()}.`;
         errEl.classList.remove("sr-only");
         setTimeout(() => errEl.classList.add("sr-only"), 3000);
       }
     };
+
     form.addEventListener("submit", handler);
     return () => form.removeEventListener("submit", handler);
-  }, [label, required, value]);
+  }, [label, required, currentValue]);
 
   return (
     <fieldset className={className}>
-      <legend className="mb-2 text-sm font-semibold text-gray-900">{label}</legend>
+      <legend className="mb-2 text-sm font-semibold text-gray-900">
+        {label}
+      </legend>
       <div
         role="radiogroup"
         aria-label={label}
-        className={`flex flex-wrap gap-2`}
+        className="flex flex-wrap gap-2"
       >
         {options.map((opt) => {
-          const checked = value === opt;
+          const checked = currentValue === opt;
           const common =
             "rounded-lg border px-3 py-2 text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold-300)] data-[checked=true]:ring-2 data-[checked=true]:ring-[var(--gold-500)]";
+
           return (
             <button
               key={opt}
@@ -60,7 +83,7 @@ export default function VariantGroup({
               aria-checked={checked}
               data-checked={checked}
               type="button"
-              onClick={() => setValue(opt)}
+              onClick={() => handleSelect(opt)}
               className={
                 variant === "swatch"
                   ? `inline-flex items-center gap-2 ${common}`

@@ -16,11 +16,46 @@ type FormValues = {
 function validate(values: FormValues) {
   const errors: Partial<Record<keyof FormValues, string>> = {};
   if (!values.name.trim()) errors.name = "Please enter your name.";
-  if (!emailRe.test(values.email)) errors.email = "Enter a valid email address.";
-  if (values.password.length < 8) errors.password = "Use at least 8 characters.";
-  if (values.password2 !== values.password) errors.password2 = "Passwords don’t match.";
+  if (!emailRe.test(values.email))
+    errors.email = "Enter a valid email address.";
+  if (values.password.length < 8)
+    errors.password = "Use at least 8 characters.";
+  if (values.password2 !== values.password)
+    errors.password2 = "Passwords don’t match.";
   return errors;
 }
+
+/* ─────────────────── Design Assets ─────────────────── */
+
+// Kente-inspired geometric strip
+const HeritageStrip = () => (
+  <div className="h-2 w-full overflow-hidden flex">
+    {[...Array(10)].map((_, i) => (
+      <div key={i} className="flex-1 flex">
+        <div className="w-1/3 bg-amber-700" />
+        <div className="w-1/3 bg-stone-800" />
+        <div className="w-1/3 bg-stone-400" />
+      </div>
+    ))}
+  </div>
+);
+
+// Background texture pattern
+const TexturePattern = () => (
+  <svg
+    className="absolute inset-0 h-full w-full opacity-[0.02] pointer-events-none"
+    xmlns="http://www.w3.org/2000/svg"
+  >
+    <filter id="noiseFilter">
+      <feTurbulence
+        type="fractalNoise"
+        baseFrequency="0.6"
+        stitchTiles="stitch"
+      />
+    </filter>
+    <rect width="100%" height="100%" filter="url(#noiseFilter)" />
+  </svg>
+);
 
 /* ───────────────────────── Page ─────────────────────────── */
 export default function SignUpPage() {
@@ -30,7 +65,8 @@ export default function SignUpPage() {
     password: "",
     password2: "",
   });
-  const [errors, setErrors] = React.useState<Partial<Record<keyof FormValues, string>>>({});
+  const [errors, setErrors] =
+    React.useState<Partial<Record<keyof FormValues, string>>>({});
   const [showPw, setShowPw] = React.useState(false);
   const [showPw2, setShowPw2] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
@@ -55,7 +91,10 @@ export default function SignUpPage() {
     if (Object.keys(errs).length) {
       requestAnimationFrame(() => {
         document.getElementById("error-summary")?.focus();
-        alertRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+        alertRef.current?.scrollIntoView({
+          block: "center",
+          behavior: "smooth",
+        });
       });
       return;
     }
@@ -77,23 +116,33 @@ export default function SignUpPage() {
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
-        if (res.status === 409) setServerMsg("That email is already registered.");
-        else if (res.status === 400) setServerMsg(data?.error ?? "Invalid form data.");
-        else setServerMsg(data?.error ?? "Registration failed. Please try again.");
+        if (res.status === 409)
+          setServerMsg("That email is already registered.");
+        else if (res.status === 400)
+          setServerMsg(data?.error ?? "Invalid form data.");
+        else
+          setServerMsg(
+            data?.error ?? "Registration failed. Please try again.",
+          );
         requestAnimationFrame(() => {
           document.getElementById("error-summary")?.focus();
-          alertRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+          alertRef.current?.scrollIntoView({
+            block: "center",
+            behavior: "smooth",
+          });
         });
         return;
       }
 
-      // Success: show message, then redirect to Sign In
-      setSubmitted("Account created! You can sign in now.");
+      // Success
+      setSubmitted("Registry updated. Welcome to the Jwara Collective.");
       setTimeout(() => {
-        window.location.href = "/login"; // keep your existing link target
-      }, 800);
+        window.location.href = "/login";
+      }, 1500);
     } catch {
-      setServerMsg("Network error. Please check your connection and try again.");
+      setServerMsg(
+        "Network error. Please check your connection and try again.",
+      );
     } finally {
       setBusy(false);
     }
@@ -104,189 +153,213 @@ export default function SignUpPage() {
   return (
     <main
       id="content"
-      className="
-        relative min-h-[100svh] isolate
-        grid place-items-center overflow-hidden
-        bg-[var(--brand-bg)]
-        bg-gradient-to-br
-        from-[color-mix(in_srgb,var(--brand-bg)_80%,white)]
-        via-[var(--bg-soft)]
-        to-[color-mix(in_srgb,var(--brand-primary)_6%,var(--brand-bg))]
-        px-4
-      "
+      className="relative min-h-[100svh] isolate grid place-items-center overflow-hidden bg-stone-900 px-4 py-8"
     >
-      {/* Subtle motif; hidden on very small screens */}
-      <div
-        aria-hidden
-        className="auth-motif pointer-events-none absolute inset-0 -z-10 opacity-20"
-        style={{
-          background:
-            "url('/auth-leaves.jpg') center/cover no-repeat, radial-gradient(120% 100% at 50% 0%, transparent 0%, rgba(0,0,0,.18) 100%)",
-          mixBlendMode: "multiply",
-        }}
-      />
+      {/* Background: Deep Charcoal with Vignette */}
+      <div className="absolute inset-0 z-[-1] bg-stone-950">
+        <div className="absolute inset-0 bg-radial-gradient from-stone-800/20 to-stone-950" />
+        {/* Abstract geometric lines in background */}
+        <svg
+          className="absolute left-0 top-0 h-full w-full opacity-[0.03]"
+          viewBox="0 0 100 100"
+          preserveAspectRatio="none"
+        >
+          <path
+            d="M0 0 L100 100 M20 0 L100 80 M0 20 L80 100"
+            stroke="currentColor"
+            strokeWidth="0.5"
+            className="text-stone-50"
+          />
+        </svg>
+      </div>
 
-      {/* Centered auth card */}
+      {/* The "Registry" Card */}
       <section
         className="
-          w-[min(100%,_560px)]
-          rounded-2xl overflow-hidden
-          border border-[var(--border)]
-          bg-white/92 backdrop-blur-md
-          shadow-[0_12px_40px_rgba(0,0,0,.12)]
-          p-6 sm:p-8
+          relative w-[min(100%,_600px)]
+          bg-stone-50
+          shadow-[0_25px_50px_-12px_rgba(0,0,0,0.7)]
+          overflow-hidden
         "
         role="region"
         aria-labelledby="signup-title"
       >
-        <header className="mb-4 text-center">
-          <h1
-            id="signup-title"
-            className="font-serif text-[clamp(22px,2.6vw,28px)] font-semibold"
-          >
-            Create your account
-          </h1>
-        </header>
+        <TexturePattern />
 
-        {/* SR/live region */}
-        <div ref={alertRef} aria-live="polite" className="sr-only" />
+        {/* Top Decorative Strip */}
+        <HeritageStrip />
 
-        {/* Error summary (client or server) */}
-        {(hasErrors || serverMsg) && (
-          <div
-            id="error-summary"
-            tabIndex={-1}
-            role="alert"
-            className="mb-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800"
-          >
-            {serverMsg ? serverMsg : "Please fix the highlighted fields."}{" "}
-            {!serverMsg && (
-              <a
-                href={`#f-${Object.keys(errors)[0]}`}
-                className="underline underline-offset-2 font-semibold"
+        <div className="p-8 sm:p-12 relative z-10">
+          <header className="mb-10 text-center">
+            <h1
+              id="signup-title"
+              className="font-serif text-4xl text-stone-900 tracking-tight"
+            >
+              Become a Patron
+            </h1>
+          </header>
+
+          {/* SR/live region */}
+          <div ref={alertRef} aria-live="polite" className="sr-only" />
+
+          {/* Alerts */}
+          {(hasErrors || serverMsg) && (
+            <div
+              id="error-summary"
+              tabIndex={-1}
+              role="alert"
+              className="mb-8 border-l-4 border-red-600 bg-red-50 px-6 py-4 text-sm text-red-900 shadow-sm"
+            >
+              <span className="font-bold block mb-1 uppercase text-xs tracking-wider">
+                Attention Needed
+              </span>
+              {serverMsg
+                ? serverMsg
+                : "Please correct the entries marked below."}
+            </div>
+          )}
+
+          {/* Success */}
+          {submitted && !hasErrors && !serverMsg && (
+            <div
+              role="status"
+              className="mb-8 border-l-4 border-emerald-600 bg-emerald-50 px-6 py-4 text-sm text-emerald-900 shadow-sm"
+            >
+              <span className="font-bold block mb-1 uppercase text-xs tracking-wider">
+                Success
+              </span>
+              {submitted}
+            </div>
+          )}
+
+          <form className="space-y-8" onSubmit={onSubmit} noValidate>
+            {/* Personal Details Section */}
+            <div className="space-y-6">
+              <Field
+                id="f-name"
+                label="Full Name"
+                value={values.name}
+                onChange={(v) => onChange("name", v)}
+                onBlur={() => onBlur("name")}
+                error={errors.name}
+                autoComplete="name"
+              />
+
+              <Field
+                id="f-email"
+                type="email"
+                label="Email Address"
+                value={values.email}
+                onChange={(v) => onChange("email", v)}
+                onBlur={() => onBlur("email")}
+                error={errors.email}
+                autoComplete="email"
+                inputMode="email"
+              />
+            </div>
+
+            {/* Security Section - Two Columns */}
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              <Field
+                id="f-password"
+                type={showPw ? "text" : "password"}
+                label="Password"
+                value={values.password}
+                onChange={(v) => onChange("password", v)}
+                onBlur={() => onBlur("password")}
+                error={errors.password}
+                autoComplete="new-password"
+                minLength={8}
+                rightElement={
+                  <button
+                    type="button"
+                    className="text-[10px] font-bold uppercase tracking-widest text-stone-400 hover:text-amber-700"
+                    onClick={() => setShowPw((v) => !v)}
+                  >
+                    {showPw ? "Hide" : "Show"}
+                  </button>
+                }
+                help={!errors.password ? "Min. 8 chars" : undefined}
+              />
+
+              <Field
+                id="f-password2"
+                type={showPw2 ? "text" : "password"}
+                label="Confirm"
+                value={values.password2}
+                onChange={(v) => onChange("password2", v)}
+                onBlur={() => onBlur("password2")}
+                error={errors.password2}
+                autoComplete="new-password"
+                minLength={8}
+                rightElement={
+                  <button
+                    type="button"
+                    className="text-[10px] font-bold uppercase tracking-widest text-stone-400 hover:text-amber-700"
+                    onClick={() => setShowPw2((v) => !v)}
+                  >
+                    {showPw2 ? "Hide" : "Show"}
+                  </button>
+                }
+              />
+            </div>
+
+            <div className="pt-6">
+              <button
+                type="submit"
+                disabled={busy}
+                className="
+                  group relative w-full overflow-hidden bg-stone-900 text-stone-50 h-14
+                  transition-all duration-300
+                  hover:bg-amber-700 hover:shadow-lg
+                  disabled:opacity-70 disabled:cursor-wait
+                "
               >
-                Jump to first
-              </a>
-            )}
-          </div>
-        )}
+                <span className="relative z-10 font-bold uppercase tracking-[0.2em] text-xs">
+                  {busy ? "Registering..." : "Sign the Registry"}
+                </span>
+                {/* Button Texture */}
+                <div className="absolute inset-0 z-0 bg-[url('/noise.png')] opacity-10" />
+              </button>
+            </div>
 
-        {/* Success */}
-        {submitted && !hasErrors && !serverMsg && (
-          <div
-            role="status"
-            className="mb-3 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
-          >
-            {submitted}
-          </div>
-        )}
-
-        <form className="space-y-3" onSubmit={onSubmit} noValidate>
-          <Field
-            id="f-name"
-            label="Your name"
-            value={values.name}
-            onChange={(v) => onChange("name", v)}
-            onBlur={() => onBlur("name")}
-            error={errors.name}
-            autoComplete="name"
-          />
-
-          <Field
-            id="f-email"
-            type="email"
-            label="Your email"
-            value={values.email}
-            onChange={(v) => onChange("email", v)}
-            onBlur={() => onBlur("email")}
-            error={errors.email}
-            autoComplete="email"
-            inputMode="email"
-          />
-
-          <Field
-            id="f-password"
-            type={showPw ? "text" : "password"}
-            label={
-              <div className="flex items-center justify-between">
-                <span>Create password</span>
-                <button
-                  type="button"
-                  className="form-ghost"
-                  onClick={() => setShowPw((v) => !v)}
-                  aria-pressed={showPw}
-                  aria-label={showPw ? "Hide password" : "Show password"}
+            <div className="space-y-4 text-center border-t border-stone-200 pt-6">
+              <p className="text-xs text-stone-500 leading-relaxed px-4">
+                By joining, you accept our{" "}
+                <Link
+                  className="underline decoration-stone-300 underline-offset-2 hover:text-amber-700"
+                  href="/legal/terms"
                 >
-                  {showPw ? "Hide" : "Show"}
-                </button>
-              </div>
-            }
-            value={values.password}
-            onChange={(v) => onChange("password", v)}
-            onBlur={() => onBlur("password")}
-            error={errors.password}
-            autoComplete="new-password"
-            minLength={8}
-            help={!errors.password ? "Use at least 8 characters." : undefined}
-          />
-
-          <Field
-            id="f-password2"
-            type={showPw2 ? "text" : "password"}
-            label={
-              <div className="flex items-center justify-between">
-                <span>Repeat password</span>
-                <button
-                  type="button"
-                  className="form-ghost"
-                  onClick={() => setShowPw2((v) => !v)}
-                  aria-pressed={showPw2}
-                  aria-label={showPw2 ? "Hide repeated password" : "Show repeated password"}
+                  Terms of Service
+                </Link>{" "}
+                and{" "}
+                <Link
+                  className="underline decoration-stone-300 underline-offset-2 hover:text-amber-700"
+                  href="/legal/privacy"
                 >
-                  {showPw2 ? "Hide" : "Show"}
-                </button>
-              </div>
-            }
-            value={values.password2}
-            onChange={(v) => onChange("password2", v)}
-            onBlur={() => onBlur("password2")}
-            error={errors.password2}
-            autoComplete="new-password"
-            minLength={8}
-          />
+                  Privacy Policy
+                </Link>
+                .
+              </p>
 
-          <button
-            type="submit"
-            disabled={busy}
-            className="
-              btn btn--gold w-full h-11 text-[15px]
-              focus-visible:outline-[3px] focus-visible:outline-offset-3
-              focus-visible:outline-[var(--gold-300)]
-              disabled:opacity-60 disabled:cursor-not-allowed
-            "
-          >
-            {busy ? "Creating..." : "Create account"}
-          </button>
-
-          <p className="text-[12px] leading-[1.45] text-muted text-center">
-            By creating an account, you agree to our{" "}
-            <Link className="form-link" href="/legal/terms">Terms</Link> and{" "}
-            <Link className="form-link" href="/legal/privacy">Privacy Policy</Link>.
-          </p>
-
-          <p className="text-sm text-muted text-center">
-            Already a member?{" "}
-            <Link className="form-link font-semibold" href="/login">
-              Sign in here
-            </Link>
-          </p>
-        </form>
+              <p className="text-sm text-stone-600">
+                Already a patron?{" "}
+                <Link
+                  className="font-bold text-stone-900 hover:text-amber-700 transition-colors border-b border-stone-900 hover:border-amber-700 pb-0.5"
+                  href="/login"
+                >
+                  Access your account
+                </Link>
+              </p>
+            </div>
+          </form>
+        </div>
       </section>
     </main>
   );
 }
 
-/* ─────────── Field component (accessible + themed) ─────────── */
+/* ─────────── Field Component (Ledger Style) ─────────── */
 function Field({
   id,
   label,
@@ -299,6 +372,7 @@ function Field({
   autoComplete,
   inputMode,
   minLength,
+  rightElement,
 }: {
   id: string;
   label: React.ReactNode;
@@ -311,42 +385,81 @@ function Field({
   autoComplete?: string;
   inputMode?: React.HTMLAttributes<HTMLInputElement>["inputMode"];
   minLength?: number;
+  rightElement?: React.ReactNode;
 }) {
+  const [focused, setFocused] = React.useState(false);
+  const hasValue = value.length > 0;
   const helpId = help && !error ? `${id}-help` : undefined;
   const errId = error ? `${id}-err` : undefined;
 
   return (
-    <div className="form-field">
-      <label htmlFor={id} className="form-label">{label}</label>
-      <input
-        id={id}
-        type={type}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={onBlur}
-        autoComplete={autoComplete}
-        inputMode={inputMode}
-        minLength={minLength}
-        aria-invalid={!!error}
-        aria-describedby={errId ?? helpId}
-        className={`
-          block w-full rounded-lg
-          bg-white
-          border border-[color-mix(in_srgb,var(--border)_85%,white)]
-          px-3.5 py-2.5 text-[15px]
-          shadow-[inset_0_1px_0_rgba(255,255,255,.6)]
-          transition-[box-shadow,border-color,background-color] duration-200
-          focus:outline-none focus:border-[var(--gold-500)]
-          focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--gold-300)_44%,transparent)]
-          ${error ? "border-red-400 focus:border-red-500 focus:shadow-[0_0_0_3px_rgba(248,113,113,.35)]" : ""}
-        `}
-      />
-      {help && !error && (
-        <p id={helpId} className="mt-1 text-[12px] leading-[1.45] text-muted">{help}</p>
-      )}
-      {error && (
-        <p id={errId} role="alert" className="form-error">{error}</p>
-      )}
+    <div className="relative pt-5">
+      <div className="relative flex items=end">
+        <input
+          id={id}
+          type={type}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onBlur={() => {
+            setFocused(false);
+            onBlur?.();
+          }}
+          onFocus={() => setFocused(true)}
+          autoComplete={autoComplete}
+          inputMode={inputMode}
+          minLength={minLength}
+          aria-invalid={!!error}
+          aria-describedby={errId ?? helpId}
+          className={`
+            block w-full border-b border-stone-300 bg-transparent py-2.5 text-base text-stone-900
+            placeholder-transparent focus:outline-none focus:border-amber-700
+            transition-all duration-300
+            ${error ? "border-red-500 text-red-900" : ""}
+          `}
+          placeholder={String(label)}
+        />
+
+        {/* Floating Label */}
+        <label
+          htmlFor={id}
+          className={`
+            absolute left-0 top-3 text-stone-500 transition-all duration-300 pointer-events-none origin-left
+            ${
+              focused || hasValue
+                ? "-translate-y-7 scale-90 text-xs font-bold uppercase tracking-widest text-amber-700"
+                : "text-base"
+            }
+            ${error ? "text-red-600" : ""}
+          `}
+        >
+          {label}
+        </label>
+
+        {/* Right Element (Show/Hide) */}
+        {rightElement && (
+          <div className="absolute right-0 bottom-3">{rightElement}</div>
+        )}
+      </div>
+
+      {/* Helper / Error Text */}
+      <div className="mt-1 h-4">
+        {error ? (
+          <p
+            id={errId}
+            role="alert"
+            className="text-xs text-red-600 font-medium animate-fade-in-up"
+          >
+            {error}
+          </p>
+        ) : help ? (
+          <p
+            id={helpId}
+            className="text-[10px] uppercase tracking-wide text-stone-400"
+          >
+            {help}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }

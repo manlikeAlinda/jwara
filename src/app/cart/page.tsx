@@ -1,23 +1,17 @@
 "use client";
 
-import * as React from "react";
-import Image from "next/image";
+import React from "react";
 import Link from "next/link";
+import { useSession } from "next-auth/react";
+import { motion } from "framer-motion";
 
-/* ────────────────────────────────────────────────────────────
-   Types & helpers
-────────────────────────────────────────────────────────────── */
-type CartLine = {
-  id: string;
-  title: string;
-  sku?: string;
-  href: string;
-  img: string;
-  variant?: string;
-  price: number; // unit price UGX
-  qty: number;   // 1–99
-  subscriptionPrice?: number;
-};
+import { useCart } from "@/components/cart/CartProvider";
+import { PaymentMethodWidget } from "@/components/cart/PaymentMethodWidget";
+import { MockCardForm } from "@/components/cart/MockCardForm";
+
+/* -------------------------------------------------------------------------- */
+/* Utilities                                                                  */
+/* -------------------------------------------------------------------------- */
 
 const formatUGX = new Intl.NumberFormat("en-UG", {
   style: "currency",
@@ -25,47 +19,78 @@ const formatUGX = new Intl.NumberFormat("en-UG", {
   maximumFractionDigits: 0,
 }).format;
 
-const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
+function clamp(n: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, n));
+}
 
-/* ────────────────────────────────────────────────────────────
-   Quantity Stepper (accessible, no layout jank)
-────────────────────────────────────────────────────────────── */
-type StepperProps = {
+function getProductImage(item: unknown): string | null {
+  if (!item || typeof item !== "object") return null;
+
+  const candidate = item as {
+    image?: unknown;
+    heroImage?: unknown;
+    thumbnail?: unknown;
+  };
+
+  if (typeof candidate.image === "string") return candidate.image;
+  if (typeof candidate.heroImage === "string") return candidate.heroImage;
+  if (typeof candidate.thumbnail === "string") return candidate.thumbnail;
+
+  return null;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Design Components (Afro-Luxe System)                                       */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * A decorative separator inspired by woven textile patterns.
+ */
+/**
+ * Customized Quantity Stepper
+ * Style: Architectural, high contrast, sharp edges.
+ */
+type QuantityStepperProps = {
   value: number;
   min?: number;
   max?: number;
   label: string;
-  onChange: (next: number) => void;
+  onChange: (n: number) => void;
 };
 
-function QuantityStepper({ value, min = 1, max = 99, label, onChange }: StepperProps) {
+function QuantityStepper({
+  value,
+  min = 1,
+  max = 99,
+  label,
+  onChange,
+}: QuantityStepperProps) {
   const atMin = value <= min;
   const atMax = value >= max;
 
   return (
     <div
-      className="inline-flex items-center border border-[var(--border)] rounded-full overflow-hidden"
-      role="group"
       aria-label={label}
+      className="inline-flex h-10 items-center border border-[#2D2A26] bg-white"
     >
       <button
-        className="px-3 py-1 hover:bg-[var(--bg-soft)] disabled:opacity-40"
-        onClick={() => onChange(clamp(value - 1, min, max))}
-        disabled={atMin}
-        aria-label="Decrease quantity"
         type="button"
+        disabled={atMin}
+        className="flex h-full w-10 items-center justify-center text-lg font-light text-[#2D2A26] transition-colors hover:bg-[#EAE5D8] disabled:opacity-30"
+        onClick={() => onChange(clamp(value - 1, min, max))}
       >
         −
       </button>
-      <span className="px-3 font-semibold tabular-nums" aria-live="polite" aria-atomic="true">
+
+      <span className="flex h-full w-10 items-center justify-center border-x border-[#2D2A26]/10 bg-[#F9F7F2] text-sm font-medium tabular-nums text-[#2D2A26]">
         {value}
       </span>
+
       <button
-        className="px-3 py-1 hover:bg-[var(--bg-soft)] disabled:opacity-40"
-        onClick={() => onChange(clamp(value + 1, min, max))}
-        disabled={atMax}
-        aria-label="Increase quantity"
         type="button"
+        disabled={atMax}
+        className="flex h-full w-10 items-center justify-center text-lg font-light text-[#2D2A26] transition-colors hover:bg-[#EAE5D8] disabled:opacity-30"
+        onClick={() => onChange(clamp(value + 1, min, max))}
       >
         +
       </button>
@@ -73,249 +98,399 @@ function QuantityStepper({ value, min = 1, max = 99, label, onChange }: StepperP
   );
 }
 
-/* ────────────────────────────────────────────────────────────
-   Line Item (isolated to minimize parent rerenders)
-────────────────────────────────────────────────────────────── */
-type LineItemProps = {
-  line: CartLine;
-  onQty: (id: string, nextQty: number) => void;
-  onRemove: (id: string) => void;
-};
+/* -------------------------------------------------------------------------- */
+/* Cart Page Logic                                                            */
+/* -------------------------------------------------------------------------- */
 
-const CartLineItem = React.memo(function CartLineItem({ line, onQty, onRemove }: LineItemProps) {
-  const lineTotal = line.price * line.qty;
-
-  return (
-    <li>
-      <article className="grid grid-cols-[96px_1fr_auto] gap-6 items-center bg-white/65 border border-[var(--border)] rounded-2xl shadow-soft p-4 backdrop-blur-sm hover:shadow-lg transition">
-        {/* Image */}
-        <Link
-          href={line.href}
-          className="relative h-24 w-24 overflow-hidden rounded-lg border border-[var(--border)]"
-          aria-label={`View ${line.title}`}
-        >
-          <Image
-            src={line.img}
-            alt={`${line.title}${line.variant ? ` – ${line.variant}` : ""}`}
-            fill
-            sizes="96px"
-            className="object-cover"
-          />
-        </Link>
-
-        {/* Details */}
-        <div className="min-w-0">
-          <Link
-            href={line.href}
-            className="block font-semibold text-[1.05rem] leading-tight hover:underline"
-          >
-            {line.title}
-          </Link>
-          {line.variant && (
-            <p className="text-sm text-muted mt-1 truncate">{line.variant}</p>
-          )}
-        </div>
-
-        {/* Controls */}
-        <div className="flex flex-col items-end gap-2">
-          <QuantityStepper
-            value={line.qty}
-            label={`Quantity for ${line.title}`}
-            onChange={(q) => onQty(line.id, q)}
-          />
-
-          <div className="text-right">
-            <p className="font-semibold">{formatUGX(lineTotal)}</p>
-            <p className="text-xs text-muted">{formatUGX(line.price)} each</p>
-          </div>
-
-          <button
-            onClick={() => onRemove(line.id)}
-            className="text-xs text-muted hover:text-[var(--brand-primary)] underline mt-1 inline-flex items-center gap-1"
-            type="button"
-            aria-label={`Remove ${line.title}`}
-          >
-            <span className="md:inline hidden">Remove</span>
-            <svg className="md:hidden" width="12" height="12" aria-hidden="true">
-              <path d="M2 2l8 8M10 2L2 10" stroke="currentColor" strokeWidth="2" />
-            </svg>
-          </button>
-        </div>
-      </article>
-    </li>
-  );
-});
-
-/* ────────────────────────────────────────────────────────────
-   Summary Card
-────────────────────────────────────────────────────────────── */
-type SummaryProps = {
-  subtotal: number;
-  shipping: number;
-  tax: number;
-  total: number;
-  liveRef: React.RefObject<HTMLParagraphElement | null>; // ← allow null
-};
-
-function CartSummary({ subtotal, shipping, tax, total, liveRef }: SummaryProps) {
-  return (
-    <aside className="bg-white/75 border border-[var(--border)] rounded-2xl shadow-soft p-6 backdrop-blur-sm self-start">
-      <h2 className="font-serif text-xl font-bold mb-6">Cart Totals</h2>
-
-      <dl className="space-y-2 text-sm">
-        <div className="flex justify-between">
-          <dt>Shipping (2–5 business days)</dt>
-          <dd className="font-medium">{shipping === 0 ? "Free" : formatUGX(shipping)}</dd>
-        </div>
-        <div className="flex justify-between">
-          <dt>TAX (Estimated)</dt>
-          <dd className="font-medium">{formatUGX(tax)}</dd>
-        </div>
-        <div className="flex justify-between border-t border-[var(--border)] pt-3 mt-3">
-          <dt>Subtotal</dt>
-          <dd className="font-semibold">{formatUGX(subtotal)}</dd>
-        </div>
-        <div className="flex justify-between font-serif text-lg border-t border-[var(--border)] pt-3 mt-3">
-          <dt>Total</dt>
-          <dd>{formatUGX(total)}</dd>
-        </div>
-      </dl>
-
-      {/* live region for SRs */}
-      <p ref={liveRef} className="sr-only" aria-live="polite" />
-
-      <button className="btn btn--gold w-full mt-6">Proceed to Checkout</button>
-      <p className="text-center text-sm text-muted mt-4">
-        or{" "}
-        <Link href="/shop" className="underline hover:text-[var(--brand-primary)]">
-          Continue Shopping
-        </Link>
-      </p>
-    </aside>
-  );
-}
-
-/* ────────────────────────────────────────────────────────────
-   Empty State
-────────────────────────────────────────────────────────────── */
-function EmptyCart() {
-  return (
-    <section className="empty-state">
-      <p className="mb-4">Your cart is empty.</p>
-      <Link href="/shop" className="btn btn--gold">
-        Browse products
-      </Link>
-    </section>
-  );
-}
-
-/* ────────────────────────────────────────────────────────────
-   Page
-────────────────────────────────────────────────────────────── */
 export default function CartPage() {
-  const [lines, setLines] = React.useState<CartLine[]>([
-    {
-      id: "1",
-      title: "Jwara Signature Bath Bomb",
-      href: "/shop/1",
-      img: "/nyne.jpg",
-      variant: "Medium",
-      price: 180_000,
-      qty: 1,
-    },
-    {
-      id: "2",
-      title: "Water Soluble CBD Powder",
-      href: "/shop/2",
-      img: "/five.jpg",
-      variant: "Extra Large",
-      price: 150_000,
-      qty: 1,
-    },
-  ]);
+  const { data: session, status } = useSession();
+  const { items, updateQty, removeFromCart, clearCart } = useCart();
 
-  // derived totals (memoized to avoid recalculations)
-  const subtotal = React.useMemo(
-    () => lines.reduce((s, l) => s + l.price * l.qty, 0),
-    [lines]
-  );
-  const shipping = 0;
-  const tax = 0;
-  const total = subtotal + shipping + tax;
+  const [phone, setPhone] = React.useState("");
+  const [notes, setNotes] = React.useState("");
+  const [placing, setPlacing] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  const [successOrderNumber] = React.useState<string | null>(null);
 
-  // stable callbacks to keep children memoized
-  const updateQty = React.useCallback((id: string, next: number) => {
-    setLines((ls) =>
-      ls.map((l) => (l.id === id ? { ...l, qty: clamp(next, 1, 99) } : l))
-    );
-  }, []);
+  const resetTimerRef = React.useRef<NodeJS.Timeout | null>(null);
+  const lastOrderRef = React.useRef<string | null>(null);
 
-  const removeLine = React.useCallback((id: string) => {
-    setLines((ls) => ls.filter((l) => l.id !== id));
-  }, []);
+  const hasItems = items.length > 0;
 
-  // live region for totals (screen readers)
-  const liveRef = React.useRef<HTMLParagraphElement>(null);
+  const subtotal = React.useMemo(() => {
+    return items.reduce((sum, i) => {
+      const price = Number(i.price) || 0;
+      const qty = Number(i.quantity) || 0;
+      return sum + price * qty;
+    }, 0);
+  }, [items]);
+
+  const total = subtotal;
+
+  /* ------------------------------ Effects ------------------------------ */
+
   React.useEffect(() => {
-    if (liveRef.current) {
-      liveRef.current.textContent = `Total updated: ${formatUGX(total)}`;
+    if (!successOrderNumber) return;
+    if (successOrderNumber === lastOrderRef.current) return;
+    lastOrderRef.current = successOrderNumber;
+
+    if (resetTimerRef.current) {
+      clearTimeout(resetTimerRef.current);
+      resetTimerRef.current = null;
     }
-  }, [total]);
+
+    resetTimerRef.current = setTimeout(() => {
+      clearCart();
+      setPhone("");
+      setNotes("");
+      resetTimerRef.current = null;
+      void fetch("/api/cart/clear", { method: "POST" }).catch(() => { });
+    }, 5000);
+  }, [successOrderNumber, clearCart]);
+
+  React.useEffect(() => {
+    return () => {
+      if (resetTimerRef.current) clearTimeout(resetTimerRef.current);
+    };
+  }, []);
+
+  /* ------------------------------ Handlers ------------------------------ */
+
+  async function handleCheckout(cardData: { last4: string }) {
+    setError(null);
+
+    if (!hasItems) {
+      setError("Your cart is empty.");
+      return;
+    }
+
+    if (!phone || phone.trim().length < 7) {
+      setError("Please provide a valid mobile number for delivery coordination.");
+      return;
+    }
+
+    setPlacing(true);
+
+    try {
+      const res = await fetch("/api/checkout/mock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          phone: phone.trim(),
+          notes: notes || null,
+          cardLast4: cardData.last4,
+          items: items.map((i) => ({
+            id: i.id,
+            quantity: i.quantity,
+            variant: i.variant ?? null,
+            sku: i.sku ?? null,
+          })),
+        }),
+      });
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(
+          data?.error || `Unable to initiate checkout (Code ${res.status}).`
+        );
+      }
+
+      const data = await res.json();
+      // Redirect to success page with order ID
+      window.location.href = `/cart/success?orderId=${data.orderId}`;
+    } catch (e: unknown) {
+      const message =
+        e instanceof Error ? e.message : "An unexpected error occurred.";
+      setError(message);
+    } finally {
+      setPlacing(false);
+    }
+  }
+
+  const isLoadingSession = status === "loading";
+  const isAuthenticated = !!session?.user;
+
+  /* ------------------------------- Render -------------------------------------- */
 
   return (
-    <main className="container-6xl py-8 md:py-10">
-      <header className="mb-6 md:mb-8">
-        <h1 className="font-serif text-[clamp(26px,3vw,36px)] font-bold tracking-tight">
-          Your Cart
-        </h1>
-      </header>
-
-      {lines.length === 0 ? (
-        <EmptyCart />
-      ) : (
-        <section className="grid gap-12 lg:grid-cols-[2fr_1fr]">
-          {/* Items */}
-          <div>
-            <ul className="space-y-6" role="list">
-              {lines.map((line) => (
-                <CartLineItem
-                  key={line.id}
-                  line={line}
-                  onQty={updateQty}
-                  onRemove={removeLine}
-                />
-              ))}
-            </ul>
+    <motion.main
+      id="content"
+      className="min-h-screen bg-[#F9F7F2] text-[#2D2A26]"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.4, ease: "easeOut" }}
+    >
+      {/* Decorative Top Border mimicking woven fabric */}
+      <section className="mx-auto max-w-screen-xl px-6 py-16 md:px-12 md:py-24">
+        {/* Header ----------------------------------------------------------- */}
+        <header className="mb-16 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div className="space-y-2">
+            <span className="block text-xs font-bold uppercase tracking-[0.25em] text-[#C05621]">
+              Your Selection
+            </span>
+            <h1 className="font-serif text-5xl font-medium leading-tight tracking-tight text-[#2D2A26] md:text-6xl">
+              Shopping Cart
+            </h1>
           </div>
 
-          {/* Summary */}
-          <CartSummary
-            subtotal={subtotal}
-            shipping={shipping}
-            tax={tax}
-            total={total}
-            liveRef={liveRef}
-          />
-        </section>
-      )}
+          <Link
+            href="/shop"
+            className="group flex items-center gap-2 border-b border-transparent pb-1 text-xs uppercase tracking-[0.15em] text-[#2D2A26]/70 transition-all hover:border-[#C05621] hover:text-[#C05621]"
+          >
+            <span>← Continue Browsing</span>
+          </Link>
+        </header>
 
-      {/* Mobile sticky summary */}
-      {lines.length > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--border)] bg-white/90 backdrop-blur md:hidden">
-          <div className="container-6xl py-3 flex items-center justify-between gap-3">
-            <div>
-              <p className="text-xs text-muted leading-tight">Total</p>
-              <p className="text-base font-semibold">{formatUGX(total)}</p>
+        {/* Empty State ----------------------------------------------------------- */}
+        {!hasItems && !successOrderNumber && (
+          <motion.div
+            initial={{ y: 20, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            className="mx-auto max-w-lg border border-dashed border-[#C05621]/30 bg-[#EAE5D8]/30 px-12 py-20 text-center"
+          >
+            <div className="mx-auto mb-6 h-12 w-12 rounded-full bg-[#EAE5D8] text-2xl leading-[3rem]">
+              ∅
             </div>
-            <button
-              className="btn btn--gold h-10"
-              onClick={() => alert("Go to checkout")}
+            <p className="mb-8 font-serif text-xl text-[#2D2A26]">
+              Your basket is currently empty.
+            </p>
+            <Link
+              href="/shop"
+              className="inline-block bg-[#2D2A26] px-8 py-4 text-xs uppercase tracking-widest text-[#F9F7F2] transition-transform hover:scale-105 hover:bg-[#C05621]"
             >
-              Checkout
-            </button>
+              Explore Collection
+            </Link>
+          </motion.div>
+        )}
+
+        {/* Success Notice -------------------------------------------------------- */}
+        {successOrderNumber && (
+          <div className="mb-12 border-l-4 border-[#C05621] bg-[#EAE5D8]/50 p-8">
+            <h3 className="font-serif text-2xl text-[#2D2A26]">
+              Order Confirmed
+            </h3>
+            <p className="mt-2 text-sm text-[#2D2A26]/80">
+              Ref: <span className="font-mono">{successOrderNumber}</span>
+            </p>
+            <p className="mt-4 text-xs uppercase tracking-wider text-[#C05621]">
+              We will contact you shortly.
+            </p>
           </div>
-        </div>
-      )}
-    </main>
+        )}
+
+        {/* Cart Content ---------------------------------------------------------- */}
+        {hasItems && (
+          <div className="grid gap-16 lg:grid-cols-[1fr_400px]">
+            {/* Items List ------------------------------------------------------- */}
+            <div className="space-y-0">
+              <div className="mb-4 hidden grid-cols-[1.5fr_1fr_1fr_1fr] border-b border-[#2D2A26] pb-4 text-[10px] uppercase tracking-[0.2em] text-[#2D2A26]/60 md:grid">
+                <span>Product</span>
+                <span className="text-center">Price</span>
+                <span className="text-center">Quantity</span>
+                <span className="text-right">Total</span>
+              </div>
+
+              <ul className="divide-y divide-[#2D2A26]/10">
+                {items.map((item) => {
+                  const lineTotal =
+                    (Number(item.price) || 0) * (Number(item.quantity) || 0);
+                  const productImage = getProductImage(item);
+
+                  return (
+                    <li
+                      key={`${item.id}-${item.variant ?? "def"}`}
+                      className="py-8"
+                    >
+                      <div className="flex flex-col gap-6 md:grid md:grid-cols-[1.5fr_1fr_1fr_1fr] md:items-center">
+                        {/* Product Info */}
+                        <div className="flex items-start gap-6">
+                          {productImage && (
+                            <div className="relative h-24 w-20 shrink-0 overflow-hidden bg-[#EAE5D8]">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={productImage}
+                                alt={item.name}
+                                className="h-full w-full object-cover mix-blend-multiply"
+                              />
+                            </div>
+                          )}
+                          <div>
+                            <p className="font-serif text-lg leading-tight text-[#2D2A26]">
+                              {item.name}
+                            </p>
+                            {item.variant && (
+                              <p className="mt-1 text-xs uppercase tracking-wider text-[#C05621]">
+                                {item.variant}
+                              </p>
+                            )}
+                            {item.sku && (
+                              <p className="mt-1 font-mono text-[10px] text-[#2D2A26]/50">
+                                {item.sku}
+                              </p>
+                            )}
+                            <button
+                              onClick={() =>
+                                removeFromCart(
+                                  item.id,
+                                  item.variant ?? null,
+                                  item.sku ?? null
+                                )
+                              }
+                              className="mt-4 text-[10px] uppercase tracking-widest text-[#2D2A26]/50 underline decoration-1 underline-offset-4 transition-colors hover:text-red-700"
+                            >
+                              Remove
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Price (Desktop) */}
+                        <div className="hidden text-center font-medium text-[#2D2A26]/80 md:block">
+                          {formatUGX(item.price)}
+                        </div>
+
+                        {/* Quantity */}
+                        <div className="flex justify-center">
+                          <QuantityStepper
+                            value={Number(item.quantity)}
+                            label={`Qty ${item.name}`}
+                            onChange={(n) =>
+                              updateQty(
+                                item.id,
+                                n,
+                                item.variant ?? null,
+                                item.sku ?? null
+                              )
+                            }
+                          />
+                        </div>
+
+                        {/* Total */}
+                        <div className="flex items-center justify-between md:block md:text-right">
+                          <span className="text-xs font-bold uppercase md:hidden">
+                            Total
+                          </span>
+                          <span className="font-serif text-lg font-medium text-[#2D2A26]">
+                            {formatUGX(lineTotal)}
+                          </span>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
+            {/* Summary Panel ----------------------------------------------------- */}
+            <aside className="h-fit bg-[#EAE5D8] px-8 py-10">
+              <h2 className="mb-8 border-b border-[#2D2A26]/10 pb-4 font-serif text-2xl text-[#2D2A26]">
+                Order Summary
+              </h2>
+
+              <dl className="space-y-4 text-sm text-[#2D2A26]">
+                <div className="flex justify-between">
+                  <dt className="text-[#2D2A26]/70">Subtotal</dt>
+                  <dd className="font-medium">{formatUGX(subtotal)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-[#2D2A26]/70">Shipping</dt>
+                  <dd className="text-xs uppercase tracking-wider">
+                    Calculated at Checkout
+                  </dd>
+                </div>
+                <div className="flex justify-between text-lg font-medium">
+                  <dt className="font-serif">Total</dt>
+                  <dd>{formatUGX(total)}</dd>
+                </div>
+              </dl>
+
+              <div className="mt-10 space-y-6">
+                {/* Input Fields with "Underline" style rather than boxy style */}
+                <div className="group relative">
+                  <input
+                    id="checkout-phone"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    type="tel"
+                    placeholder=" "
+                    className="peer w-full border-b-2 border-[#2D2A26]/20 bg-transparent py-2 text-sm text-[#2D2A26] placeholder-transparent focus:border-[#C05621] focus:outline-none"
+                  />
+                  <label
+                    htmlFor="checkout-phone"
+                    className="absolute -top-3.5 left-0 text-[10px] uppercase tracking-widest text-[#2D2A26]/60 transition-all peer-placeholder-shown:top-2 peer-placeholder-shown:text-xs peer-placeholder-shown:text-[#2D2A26]/40 peer-focus:-top-3.5 peer-focus:text-[10px] peer-focus:text-[#C05621]"
+                  >
+                    Mobile Number (Required)
+                  </label>
+                </div>
+
+                <div className="group relative">
+                  <textarea
+                    id="checkout-notes"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder=" "
+                    rows={2}
+                    className="peer w-full resize-none border-b-2 border-[#2D2A26]/20 bg-transparent py-2 text-sm text-[#2D2A26] placeholder-transparent focus:border-[#C05621] focus:outline-none"
+                  />
+                  <label
+                    htmlFor="checkout-notes"
+                    className="absolute -top-3.5 left-0 text-[10px] uppercase tracking-widest text-[#2D2A26]/60 transition-all peer-placeholder-shown:top-2 peer-placeholder-shown:text-xs peer-placeholder-shown:text-[#2D2A26]/40 peer-focus:-top-3.5 peer-focus:text-[10px] peer-focus:text-[#C05621]"
+                  >
+                    Notes (Delivery Instructions)
+                  </label>
+                </div>
+
+                <div className="pt-4">
+                  <PaymentMethodWidget amount={total} currency="UGX" />
+                  <p className="mt-2 text-center text-[10px] uppercase tracking-widest text-[#2D2A26]/60">
+                    Secured by Jwara Studio
+                  </p>
+                </div>
+
+                {/* Auth & Error States */}
+                <div className="min-h-[1.5rem]">
+                  {isLoadingSession && (
+                    <p className="animate-pulse text-[10px] uppercase tracking-widest text-[#2D2A26]/50">
+                      Verifying Account...
+                    </p>
+                  )}
+                  {!isLoadingSession && !isAuthenticated && (
+                    <p className="text-xs text-[#2D2A26]/80">
+                      Please{" "}
+                      <Link
+                        href="/login"
+                        className="font-bold text-[#C05621] underline decoration-1 underline-offset-2"
+                      >
+                        Sign In
+                      </Link>{" "}
+                      to complete purchase.
+                    </p>
+                  )}
+                  {error && (
+                    <p
+                      className="border-l-2 border-red-600 pl-3 text-xs font-medium text-red-700"
+                      role="alert"
+                    >
+                      {error}
+                    </p>
+                  )}
+                </div>
+
+                {/* Checkout Form */}
+                <div className="mt-8">
+                  <MockCardForm
+                    onSubmit={handleCheckout}
+                    isProcessing={placing}
+                  />
+                </div>
+
+                <p className="text-center text-[10px] text-[#2D2A26]/50">
+                  By proceeding, you agree to our terms of service.
+                </p>
+              </div>
+            </aside>
+          </div>
+        )}
+      </section>
+    </motion.main>
   );
 }

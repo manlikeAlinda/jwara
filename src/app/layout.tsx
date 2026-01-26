@@ -4,57 +4,50 @@ import { Bodoni_Moda, Source_Sans_3 } from "next/font/google";
 import "./globals.css";
 
 import UiSprite from "@/components/UiSprite";
-import Header from "@/components/Header";
-import Footer from "@/components/Footer";
-import SmoothScroll from "@/components/SmoothScroll";
-import Providers from "./providers"; // wraps SessionProvider
+import Providers from "./providers";
+import ClientShell from "./ClientShell";
 
 const bodoni = Bodoni_Moda({
   subsets: ["latin"],
-  weight: ["400", "600", "700"],
+  weight: ["400"],
   variable: "--font-heading",
   display: "swap",
 });
 
-const sourceSans = Source_Sans_3({
+const sans = Source_Sans_3({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
+  weight: ["400","600"],
   variable: "--font-body",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "JWARA.COM",
-  description: "Jwara Fashions Uganda - Look Good, Feel Good",
-  creator: "Jwara Fashions Uganda",
+  title: {
+    default: "Jwara",
+    template: "%s · Jwara",
+  },
+  description:
+    "Jwara – considered footwear and apparel, crafted for everyday confidence.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+/**
+ * Root layout:
+ * - Server component (no `"use client"`)
+ * - Fonts + global CSS
+ * - Providers (Session + cart store)
+ * - ClientShell for Header/Footer/SmoothScroll
+ */
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
-    <html lang="en" className={`${bodoni.variable} ${sourceSans.variable}`}>
-      <body className="antialiased bg-[var(--bg)] text-[var(--text)]">
-        <SmoothScroll
-          headerSelector=".site-header"
-          duration={550}
-          easing="easeInOutCubic"
-          offsetExtra={8}
-        />
-
-        <a
-          href="#content"
-          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:bg-white focus:px-3 focus:py-2 focus:rounded-md"
-        >
-          Skip to content
-        </a>
-
+    <html lang="en" className={`${bodoni.variable} ${sans.variable}`}>
+      <body className="bg-[var(--brand-bg)] text-[var(--text)]">
         <UiSprite />
-
         <Providers>
-          <Header />
-          <main id="content" className="min-h-[60vh]">
-            {children}
-          </main>
-          <Footer />
+          <ClientShell>{children}</ClientShell>
         </Providers>
       </body>
     </html>

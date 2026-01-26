@@ -1,8 +1,18 @@
+// src/app/providers.tsx
 "use client";
 
+import * as React from "react";
 import { SessionProvider } from "next-auth/react";
-import type { ReactNode } from "react";
+import { CartProvider } from "@/components/cart/CartProvider";
 
-export default function Providers({ children }: { children: ReactNode }) {
-  return <SessionProvider>{children}</SessionProvider>;
+type Props = {
+  children: React.ReactNode;
+};
+
+export default function Providers({ children }: Props) {
+  return (
+    <SessionProvider>
+      <CartProvider>{children}</CartProvider>
+    </SessionProvider>
+  );
 }
